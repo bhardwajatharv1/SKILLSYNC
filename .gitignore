@@ -38,6 +38,11 @@ desktop.ini
 *.swo
 *~
 
-# Gemini / Antigravity
+# Gemini / Antigravity / Firebase / Tooling
 .gemini/
 .agents/
+.firebase/
+frontend/.firebase/
+frontend/.firebaserc
+frontend/firebase.json
+.kilo/

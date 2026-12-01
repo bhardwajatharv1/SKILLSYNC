@@ -60,6 +60,7 @@ class ProjectModel(Base):
     team = Column(String(255), default="Student Team")
     status = Column(String(50), default="Approved")
     submitted_by = Column(String(150), default="student@akgec.ac.in")
+    faculty_notes = Column(Text, default="")
     created_at = Column(DateTime, default=datetime.utcnow)
 
     @property
@@ -94,6 +95,7 @@ class ProjectModel(Base):
             "team": self.team,
             "status": self.status,
             "submitted_by": self.submitted_by,
+            "faculty_notes": self.faculty_notes or "",
             "created_at": self.created_at.isoformat() if self.created_at else None
         }
 
@@ -154,7 +156,8 @@ def init_db():
             ("abstract", "TEXT DEFAULT ''"),
             ("github_link", "VARCHAR(255)"),
             ("live_link", "VARCHAR(255)"),
-            ("is_showcase", "BOOLEAN DEFAULT 0")
+            ("is_showcase", "BOOLEAN DEFAULT 0"),
+            ("faculty_notes", "TEXT DEFAULT ''")
         ]
         for name, col_type in additions:
             if name not in cols:

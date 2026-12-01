@@ -177,6 +177,7 @@ def evaluate_idea(
         "most_similar_project": most_similar_project,
         "all_matches": analysis_results[:5],
         "recommendation": recommendation,
-        "suggested_tags": suggested_unique_tags
+        "suggested_tags": suggested_unique_tags,
+        "suggested_unique_tags": suggested_unique_tags
     }
 

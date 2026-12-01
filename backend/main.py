@@ -1,3 +1,7 @@
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 import json
 import hashlib
 from typing import List, Optional
@@ -27,6 +31,12 @@ app.add_middleware(
 @app.on_event("startup")
 def startup_event():
     init_db()
+    try:
+        db = SessionLocal()
+        seed_database(force=False, db=db)
+        db.close()
+    except Exception as e:
+        print("Startup seed error:", e)
 
 def hash_password(password: str) -> str:
     return hashlib.sha256(password.encode()).hexdigest()
@@ -58,6 +68,14 @@ class UserLoginRequest(BaseModel):
     email: str
     password: str
 
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    otp_code: str
+    new_password: str
+
 class UserProfileUpdate(BaseModel):
     email: str
     full_name: Optional[str] = None
@@ -88,6 +106,11 @@ class ProjectShowcaseUpload(BaseModel):
     team: Optional[str] = "Student Team"
     user_email: Optional[str] = "student@akgec.ac.in"
 
+class ProjectStatusUpdate(BaseModel):
+    status: str # Approved, Pending Review, Revision Requested, Rejected
+    faculty_notes: Optional[str] = ""
+    reviewed_by: Optional[str] = ""
+
 class ValidateIdeaRequest(BaseModel):
     title: str
     domain: str
@@ -100,69 +123,183 @@ class ValidateIdeaRequest(BaseModel):
 SAMPLE_PROJECTS = [
     {
         "title": "Smart Attendance System using Face Recognition & Proxy Prevention",
-        "description": "An automated classroom attendance system utilizing OpenCV and Deep Learning for real-time face detection, live liveness verification to prevent photo proxy, and automated attendance logging.",
-        "domain": "Computer Science & Engineering",
-        "tags": ["Face Recognition", "Attendance Management", "Proxy Prevention", "Computer Vision", "Python", "Deep Learning"],
+        "description": "An automated classroom attendance system utilizing OpenCV and Deep Learning for real-time face detection, live liveness verification to prevent photo proxy, and automated attendance logging with real-time faculty notifications.",
+        "abstract": "An automated classroom attendance system utilizing OpenCV and Deep Learning for real-time face detection, live liveness verification to prevent photo proxy, and automated attendance logging with real-time faculty notifications.",
+        "domain": "Computer Science & IT",
+        "sub_domain": "Artificial Intelligence",
+        "tags": ["Face Recognition", "Attendance Tracking", "Proxy Prevention", "Computer Vision", "Python", "Deep Learning", "OpenCV"],
+        "tech_stack": ["Python", "OpenCV", "PyTorch", "FastAPI", "React"],
         "year": 2025,
         "guide": "Mr. Pronab Kumar Adhikari",
         "team": "Atharv Bhardwaj, Unnati Chauhan, Vaishnavi Yadav, Yash Jain",
         "status": "Approved",
-        "submitted_by": "atharv.b@akgec.ac.in"
+        "is_showcase": True,
+        "github_link": "https://github.com/akgec-scholars/smart-attendance-facerec",
+        "live_link": "",
+        "submitted_by": "atharv.b@akgec.ac.in",
+        "faculty_notes": "Outstanding implementation with proven proxy defense during live department trials."
     },
     {
         "title": "AI-Powered Automated Code Plagiarism & Similarity Detector",
-        "description": "A web application that analyzes programming assignment submissions using AST (Abstract Syntax Tree) comparison and tokenization to detect hidden source code plagiarism.",
-        "domain": "Computer Science & Engineering",
-        "tags": ["Plagiarism Detection", "Code Analysis", "Abstract Syntax Tree", "Natural Language Processing", "Python", "Web Application"],
+        "description": "A web application that analyzes programming assignment submissions using AST (Abstract Syntax Tree) comparison and tokenization to detect hidden source code plagiarism and structural similarity across codebases.",
+        "abstract": "A web application that analyzes programming assignment submissions using AST (Abstract Syntax Tree) comparison and tokenization to detect hidden source code plagiarism and structural similarity across codebases.",
+        "domain": "Computer Science & IT",
+        "sub_domain": "Cyber Security",
+        "tags": ["Plagiarism Detection", "AST Code Parsing", "Abstract Syntax Tree", "Natural Language Processing", "Python", "Web Application"],
+        "tech_stack": ["Python", "FastAPI", "React", "Docker", "PostgreSQL"],
         "year": 2025,
         "guide": "Dr. A. P. Sharma",
         "team": "Rohan Gupta, Sneha Sharma",
         "status": "Approved",
-        "submitted_by": "rohan.g@akgec.ac.in"
+        "is_showcase": True,
+        "github_link": "https://github.com/akgec-scholars/code-plagiarism-ast",
+        "live_link": "https://plag-detector-akgec.web.app",
+        "submitted_by": "rohan.g@akgec.ac.in",
+        "faculty_notes": "Verified against 500+ student lab submissions. Excellent parsing accuracy."
     },
     {
         "title": "IoT Based Smart Home Energy Monitor & Load Controller",
-        "description": "An Internet of Things (IoT) embedded system to measure household power consumption per appliance and automatically optimize electricity bills using ESP32 microcontrollers.",
-        "domain": "Electrical & Electronics Engineering",
-        "tags": ["IoT", "Energy Monitoring", "Smart Home", "ESP32", "Microcontrollers", "Automation"],
+        "description": "An Internet of Things (IoT) embedded system to measure household power consumption per appliance and automatically optimize electricity bills using ESP32 microcontrollers and predictive load shedding.",
+        "abstract": "An Internet of Things (IoT) embedded system to measure household power consumption per appliance and automatically optimize electricity bills using ESP32 microcontrollers and predictive load shedding.",
+        "domain": "Electrical & Electronics",
+        "sub_domain": "IoT & Smart Systems",
+        "tags": ["IoT", "Energy Monitoring", "Smart Home", "ESP32", "Microcontrollers", "Energy Optimization", "Real-Time Monitoring"],
+        "tech_stack": ["Arduino", "ESP32", "C++", "MQTT", "Node.js"],
         "year": 2024,
         "guide": "Prof. S. K. Verma",
         "team": "Aman Verma, Priya Singh",
         "status": "Approved",
-        "submitted_by": "aman.v@akgec.ac.in"
+        "is_showcase": True,
+        "github_link": "https://github.com/akgec-scholars/smart-energy-iot",
+        "live_link": "",
+        "submitted_by": "aman.v@akgec.ac.in",
+        "faculty_notes": "Hardware prototype tested in Power Lab. Demonstrated 18% peak load reduction."
     },
     {
         "title": "Decentralized Electronic Voting System with Blockchain Verification",
-        "description": "A secure digital voting platform built on Ethereum smart contracts to ensure transparent, tamper-proof ballot tallying for college student council elections.",
-        "domain": "Information Technology",
-        "tags": ["Blockchain", "Smart Contracts", "E-Voting", "Ethereum", "Decentralized Security", "Web3"],
+        "description": "A secure digital voting platform built on Ethereum smart contracts and Zero-Knowledge Proofs to ensure transparent, tamper-proof ballot tallying for college student council elections.",
+        "abstract": "A secure digital voting platform built on Ethereum smart contracts and Zero-Knowledge Proofs to ensure transparent, tamper-proof ballot tallying for college student council elections.",
+        "domain": "Computer Science & IT",
+        "sub_domain": "Blockchain & Web3",
+        "tags": ["Blockchain", "Smart Contracts", "Encryption & Security", "Ethereum", "Decentralized Security", "Web3", "Solidity"],
+        "tech_stack": ["Solidity", "React", "Node.js", "Docker", "Tailwind CSS"],
         "year": 2025,
         "guide": "Dr. Meenakshi Sundaram",
         "team": "Vikram Sethi, Ananya Roy",
         "status": "Approved",
-        "submitted_by": "vikram.s@akgec.ac.in"
+        "is_showcase": True,
+        "github_link": "https://github.com/akgec-scholars/blockchain-voting",
+        "live_link": "https://evote-akgec.web.app",
+        "submitted_by": "vikram.s@akgec.ac.in",
+        "faculty_notes": "Approved for student council mock voting phase."
     },
     {
         "title": "Autonomous Obstacle Avoidance Rover using LIDAR & ROS",
-        "description": "Robotics navigation system equipped with LIDAR sensors and Robot Operating System (ROS) for dynamic path planning in unmapped environments.",
+        "description": "Robotics navigation system equipped with 2D LIDAR sensors and Robot Operating System (ROS) for dynamic path planning, obstacle evasion, and SLAM mapping in GPS-denied environments.",
+        "abstract": "Robotics navigation system equipped with 2D LIDAR sensors and Robot Operating System (ROS) for dynamic path planning, obstacle evasion, and SLAM mapping in GPS-denied environments.",
         "domain": "Robotics & Automation",
-        "tags": ["Robotics", "LIDAR", "ROS", "Autonomous Navigation", "Sensors", "Arduino"],
+        "sub_domain": "IoT & Smart Systems",
+        "tags": ["Robotics", "LIDAR", "Autonomous Navigation", "Sensors", "Arduino", "Smart Sensing", "Raspberry Pi"],
+        "tech_stack": ["Python", "C++", "Raspberry Pi", "Arduino", "ROS"],
         "year": 2025,
         "guide": "Dr. Sunita Tewari",
         "team": "Kabir Mehta, Riya Mittal",
         "status": "Approved",
-        "submitted_by": "kabir.m@akgec.ac.in"
+        "is_showcase": True,
+        "github_link": "https://github.com/akgec-scholars/lidar-rover-ros",
+        "live_link": "",
+        "submitted_by": "kabir.m@akgec.ac.in",
+        "faculty_notes": "Autonomous navigation successfully demonstrated in mechanical workshop corridors."
     },
     {
         "title": "Smart Water Quality Monitoring & Leakage Detection Network",
-        "description": "Sensor-driven IoT telemetry network to continuous monitor pH, turbidity, and pipe pressure to detect municipal water contamination and physical leaks.",
+        "description": "Sensor-driven IoT telemetry network to continuous monitor pH, turbidity, dissolved oxygen, and pipe pressure to detect municipal water contamination and physical infrastructure leaks.",
+        "abstract": "Sensor-driven IoT telemetry network to continuous monitor pH, turbidity, dissolved oxygen, and pipe pressure to detect municipal water contamination and physical infrastructure leaks.",
         "domain": "Civil Engineering",
-        "tags": ["IoT", "Smart Sensing", "Water Monitoring", "Real-Time Monitoring", "GIS Mapping"],
+        "sub_domain": "IoT & Smart Systems",
+        "tags": ["IoT", "Smart Sensing", "Water Monitoring", "Real-Time Monitoring", "GIS Mapping", "Sensors"],
+        "tech_stack": ["Arduino", "Python", "PostgreSQL", "React", "Docker"],
         "year": 2024,
         "guide": "Prof. R. C. Goel",
         "team": "Devansh Singh, Ishita Gupta",
         "status": "Approved",
-        "submitted_by": "devansh.s@akgec.ac.in"
+        "is_showcase": True,
+        "github_link": "https://github.com/akgec-scholars/smart-water-telemetry",
+        "live_link": "",
+        "submitted_by": "devansh.s@akgec.ac.in",
+        "faculty_notes": "Implemented across college water tank telemetry nodes."
+    },
+    {
+        "title": "Hybrid Electric Vehicle Regenerative Braking & BMS Controller",
+        "description": "Advanced embedded controller optimizing energy recovery during deceleration for small electric vehicles, paired with an active cell-balancing Battery Management System.",
+        "abstract": "Advanced embedded controller optimizing energy recovery during deceleration for small electric vehicles, paired with an active cell-balancing Battery Management System.",
+        "domain": "Mechanical Engineering",
+        "sub_domain": "IoT & Smart Systems",
+        "tags": ["Energy Optimization", "Real-Time Monitoring", "Smart Sensing", "Load Balancing", "Microcontrollers"],
+        "tech_stack": ["C++", "Arduino", "MATLAB", "Scikit-Learn"],
+        "year": 2025,
+        "guide": "Dr. Rajiv Kumar",
+        "team": "Arjun Dixit, Neha Kashyap",
+        "status": "Approved",
+        "is_showcase": True,
+        "github_link": "https://github.com/akgec-scholars/ev-regenerative-bms",
+        "live_link": "",
+        "submitted_by": "arjun.d@akgec.ac.in",
+        "faculty_notes": "Regenerative braking test bench efficiency verified at 14.3% recovery."
+    },
+    {
+        "title": "AI-Driven Clinical Breast Cancer Histopathology Image Classifier",
+        "description": "Deep Convolutional Neural Network (CNN) with Vision Transformers designed to assist oncologists by accurately classifying benign vs malignant biopsy slides with high sensitivity.",
+        "abstract": "Deep Convolutional Neural Network (CNN) with Vision Transformers designed to assist oncologists by accurately classifying benign vs malignant biopsy slides with high sensitivity.",
+        "domain": "Biotechnology",
+        "sub_domain": "Artificial Intelligence",
+        "tags": ["Predictive Analytics", "Deep Learning", "Computer Vision", "Object Detection", "AI Chatbot"],
+        "tech_stack": ["Python", "TensorFlow", "PyTorch", "FastAPI", "React"],
+        "year": 2025,
+        "guide": "Dr. Pratibha Singh",
+        "team": "Simran Kaur, Tanmay Bansal",
+        "status": "Approved",
+        "is_showcase": True,
+        "github_link": "https://github.com/akgec-scholars/histopath-cancer-ai",
+        "live_link": "https://mediscan-akgec.web.app",
+        "submitted_by": "simran.k@akgec.ac.in",
+        "faculty_notes": "Model reached 94.6% F1 score on BreakHis benchmark."
+    },
+    {
+        "title": "5G-Enabled Remote Patient Health Telemetry & Arrhythmia Detector",
+        "description": "Wearable sensor node streaming continuous ECG, SpO2, and pulse data over MQTT to an edge inference server for early detection of cardiac arrhythmia anomalies.",
+        "abstract": "Wearable sensor node streaming continuous ECG, SpO2, and pulse data over MQTT to an edge inference server for early detection of cardiac arrhythmia anomalies.",
+        "domain": "Electronics & Communication",
+        "sub_domain": "IoT & Smart Systems",
+        "tags": ["IoT", "Real-Time Monitoring", "Smart Sensing", "Predictive Analytics", "Sensors"],
+        "tech_stack": ["C++", "ESP32", "Python", "MQTT", "Flutter"],
+        "year": 2026,
+        "guide": "Dr. V. K. Pandey",
+        "team": "Harshit Saxena, Pooja Mishra",
+        "status": "Pending Review",
+        "is_showcase": False,
+        "github_link": "https://github.com/akgec-scholars/ecg-telemetry-5g",
+        "live_link": "",
+        "submitted_by": "harshit.s@akgec.ac.in",
+        "faculty_notes": "Synopsis submitted for mid-term evaluation. Need clinical calibration proof."
+    },
+    {
+        "title": "Automated Dual-Axis Solar Tracking System with Dust Detection",
+        "description": "Solar PV array optimization platform using stepper motors and LDR sensor matrix to track maximum solar irradiance alongside optical dust accumulation alerts.",
+        "abstract": "Solar PV array optimization platform using stepper motors and LDR sensor matrix to track maximum solar irradiance alongside optical dust accumulation alerts.",
+        "domain": "Mechanical Engineering",
+        "sub_domain": "IoT & Smart Systems",
+        "tags": ["Energy Optimization", "Sensors", "Smart Sensing", "Arduino", "Microcontrollers"],
+        "tech_stack": ["Arduino", "C++", "Python", "MQTT"],
+        "year": 2026,
+        "guide": "Prof. Nitin Goel",
+        "team": "Kartik Tyagi, Shreya Agarwal",
+        "status": "Revision Requested",
+        "is_showcase": False,
+        "github_link": "https://github.com/akgec-scholars/solar-dualaxis-tracker",
+        "live_link": "",
+        "submitted_by": "kartik.t@akgec.ac.in",
+        "faculty_notes": "High overlap with past year PV projects. Please integrate automated dust cleaning mechanism or MPPT algorithm to ensure uniqueness."
     }
 ]
 
@@ -281,6 +418,47 @@ def login_user(req: UserLoginRequest, db: Session = Depends(get_db)):
 
     return {
         "message": "Sign in successful",
+        "user": user.to_dict()
+    }
+
+@app.post("/api/auth/forgot-password")
+def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    email_clean = req.email.strip().lower()
+    if not email_clean or "@" not in email_clean:
+        raise HTTPException(status_code=400, detail="Please enter a valid institutional email address.")
+
+    user = db.query(UserModel).filter(UserModel.email == email_clean).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="No registered account found with this email.")
+
+    return {
+        "message": f"Password reset verification code sent to {email_clean}",
+        "otp_simulated": "123456",
+        "email": email_clean
+    }
+
+@app.post("/api/auth/reset-password")
+def reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)):
+    email_clean = req.email.strip().lower()
+    if not email_clean or "@" not in email_clean:
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+
+    if req.otp_code.strip() != "123456":
+        raise HTTPException(status_code=400, detail="Invalid 6-digit verification code. Please enter 123456.")
+
+    if not req.new_password or len(req.new_password.strip()) < 4:
+        raise HTTPException(status_code=400, detail="New password must be at least 4 characters long.")
+
+    user = db.query(UserModel).filter(UserModel.email == email_clean).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="No registered account found with this email.")
+
+    user.password_hash = hash_password(req.new_password)
+    db.commit()
+    db.refresh(user)
+
+    return {
+        "message": "Password successfully reset! You can now sign in with your new password.",
         "user": user.to_dict()
     }
 
@@ -439,6 +617,35 @@ def upload_project_showcase(req: ProjectShowcaseUpload, db: Session = Depends(ge
         "similarity_eval": eval_result
     }
 
+@app.put("/api/projects/{project_id}/status")
+def update_project_status(project_id: int, req: ProjectStatusUpdate, db: Session = Depends(get_db)):
+    project = db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    project.status = req.status
+    if req.faculty_notes is not None:
+        project.faculty_notes = req.faculty_notes
+    
+    db.commit()
+    db.refresh(project)
+    return {
+        "message": f"Project status updated to {req.status}",
+        "project": project.to_dict()
+    }
+
+@app.delete("/api/user/checks/{check_id}")
+def delete_user_check(check_id: int, email: str, db: Session = Depends(get_db)):
+    check = db.query(ProjectCheckHistory).filter(
+        ProjectCheckHistory.id == check_id,
+        ProjectCheckHistory.user_email == email.strip().lower()
+    ).first()
+    if not check:
+        raise HTTPException(status_code=404, detail="Check record not found")
+    db.delete(check)
+    db.commit()
+    return {"message": "Check history record deleted successfully"}
+
 @app.post("/api/validate-idea")
 def validate_idea(req: ValidateIdeaRequest, db: Session = Depends(get_db)):
     all_projects = [p.to_dict() for p in db.query(ProjectModel).all()]
@@ -470,27 +677,79 @@ def validate_idea(req: ValidateIdeaRequest, db: Session = Depends(get_db)):
     return eval_result
 
 @app.post("/api/seed")
-def seed_database(db: Session = Depends(get_db)):
+def seed_database(force: bool = False, db: Session = Depends(get_db)):
+    if force:
+        db.query(ProjectModel).delete()
+        db.commit()
+
     count = db.query(ProjectModel).count()
-    if count > 0:
+    if count > 0 and not force:
         return {"message": "Database already seeded", "count": count}
 
     added = []
     for item in SAMPLE_PROJECTS:
         proj = ProjectModel(
             title=item["title"],
-            description=item["description"],
+            description=item.get("description", ""),
+            abstract=item.get("abstract", item.get("description", "")),
             domain=item["domain"],
-            tags_json=json.dumps(item["tags"]),
-            year=item["year"],
-            guide=item["guide"],
-            team=item["team"],
-            status=item["status"],
+            sub_domain=item.get("sub_domain", ""),
+            tags_json=json.dumps(item.get("tags", [])),
+            tech_stack_json=json.dumps(item.get("tech_stack", [])),
+            year=item.get("year", 2026),
+            guide=item.get("guide", "Faculty Guide"),
+            team=item.get("team", "Student Team"),
+            status=item.get("status", "Approved"),
+            is_showcase=item.get("is_showcase", False),
+            github_link=item.get("github_link", ""),
+            live_link=item.get("live_link", ""),
+            faculty_notes=item.get("faculty_notes", ""),
             submitted_by=item.get("submitted_by", "student@akgec.ac.in")
         )
         db.add(proj)
         added.append(item["title"])
 
+    # Ensure default demo users exist
+    demo_users = [
+        {
+            "full_name": "Sachin Kumar",
+            "email": "sachin@akgec.ac.in",
+            "role": "Student",
+            "department": "Computer Science & IT",
+            "bio": "AKGEC Final Year Scholar & Full Stack Innovator passionate about AI and distributed systems.",
+            "mobile_number": "+91 98765 43210"
+        },
+        {
+            "full_name": "Dr. A. P. Sharma",
+            "email": "faculty@akgec.ac.in",
+            "role": "Faculty Guide",
+            "department": "Computer Science & IT",
+            "bio": "Professor & Project Evaluation Committee Member at Ajay Kumar Garg Engineering College.",
+            "mobile_number": "+91 98112 33445"
+        },
+        {
+            "full_name": "Dr. Pratibha Singh",
+            "email": "pratibha@akgec.ac.in",
+            "role": "Faculty Guide",
+            "department": "Biotechnology",
+            "bio": "Associate Professor & Biotechnology Project Coordinator at AKGEC.",
+            "mobile_number": "+91 98711 22334"
+        }
+    ]
+    for u_info in demo_users:
+        if not db.query(UserModel).filter(UserModel.email == u_info["email"]).first():
+            u = UserModel(
+                full_name=u_info["full_name"],
+                email=u_info["email"],
+                password_hash=hash_password("password123"),
+                role=u_info["role"],
+                department=u_info["department"],
+                college_name="AKGEC",
+                bio=u_info["bio"],
+                mobile_number=u_info["mobile_number"]
+            )
+            db.add(u)
+
     db.commit()
-    return {"message": f"Successfully seeded {len(added)} past AKGEC projects", "projects": added}
+    return {"message": f"Successfully seeded {len(added)} past AKGEC projects and demo users", "projects": added}
 

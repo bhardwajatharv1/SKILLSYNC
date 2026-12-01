@@ -6,12 +6,14 @@ echo ========================================================
 echo.
 
 set "SCRIPT_DIR=%~dp0"
-if exist "%SCRIPT_DIR%backend" (
+if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
+
+if exist "%SCRIPT_DIR%\backend" (
     set "PROJECT_ROOT=%SCRIPT_DIR%"
-) else if exist "%SCRIPT_DIR%Originix\backend" (
-    set "PROJECT_ROOT=%SCRIPT_DIR%Originix"
+) else if exist "%SCRIPT_DIR%\Originix\backend" (
+    set "PROJECT_ROOT=%SCRIPT_DIR%\Originix"
 ) else (
-    set "PROJECT_ROOT=C:\Users\SACHIN KUMAR\Desktop\Originix"
+    set "PROJECT_ROOT=%CD%"
 )
 
 echo [1/3] Starting Backend Server (FastAPI on Port 8000)...

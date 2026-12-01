@@ -1,6 +1,8 @@
 # 🎓 ORIGINIX — College Project Repository & Idea Similarity Validation System
 
-**ORIGINIX** is a smart project title and feature-tag validation system designed for college students and faculty. It prevents duplicate project submissions by comparing new project ideas against past college projects using domain-aware similarity matching.
+**ORIGINIX** is a full-stack project repository and idea similarity validation platform designed for college students and faculty. It prevents duplicate academic project submissions by evaluating new project titles, domains, and feature tags against an existing institutional repository using composite Jaccard & tag-overlap matching.
+
+🌐 **Live Demo:** [https://originix-portal-7f8a.web.app](https://originix-portal-7f8a.web.app)
 
 Built for **Ajay Kumar Garg Engineering College (AKGEC)** — and adaptable for any institution.
 
@@ -8,13 +10,14 @@ Built for **Ajay Kumar Garg Engineering College (AKGEC)** — and adaptable for 
 
 ## ✨ Features
 
-- 🔐 **User Authentication** — Sign up, log in, and manage your scholar profile
-- 📚 **Project Repository** — Browse, search, and filter past college projects by stream/domain
-- 🧠 **5-Step Similarity Check Wizard** — Validate your project idea against existing submissions
-- 🚦 **Red / Yellow / Green Signals** — Instant originality score using Jaccard Similarity
-- 🎯 **Project Showcase Upload** — Submit your approved project to the repository
-- 👤 **Personalized Dashboard** — Track your idea checks, profile, and submission history
-- 🏫 **Faculty Guide Portal** — Faculty can review and approve student synopses
+- 🔐 **Self-Registration, Sign-In & Password Recovery** — Create student/faculty accounts, sign in, reset passwords via OTP recovery, or test with one-click demo profiles
+- 📚 **Project Repository** — Browse, search, and filter past college projects by engineering stream/domain
+- 🧠 **5-Step Similarity Check Wizard** — Evaluate your proposed project title, domain, tags, and features against existing submissions
+- 🚦 **Red / Yellow / Green Signals** — Instant originality score using Composite Jaccard & Tag Overlap Similarity, plus suggested differentiating tags
+- 🎯 **Project Showcase Upload** — Submit approved projects with GitHub/live demo links directly to the repository
+- 👤 **Personalized Dashboard** — Track your idea validation checks, profile details, and submission history
+- 🏫 **Faculty Guide Portal** — Faculty can review pending synopses, add remarks, and approve or request revisions
+- ⚡ **Hybrid Full-Stack + Cloud-Ready Architecture** — Routes seamlessly to FastAPI + SQLite when running locally, with automatic client-side persistence fallback on static hosting
 
 ---
 
@@ -23,9 +26,10 @@ Built for **Ajay Kumar Garg Engineering College (AKGEC)** — and adaptable for 
 | Layer | Technology |
 |---|---|
 | **Frontend** | React 18, Vite 5, Tailwind CSS, Lucide Icons |
-| **Backend** | Python 3, FastAPI, Uvicorn |
-| **Database** | SQLite (via SQLAlchemy ORM) |
-| **Similarity Engine** | Jaccard Index + Tag Overlap Ratio |
+| **Backend** | Python 3, FastAPI, Uvicorn, Pydantic |
+| **Database** | SQLite (via SQLAlchemy ORM) + Client-Side `localStorage` Fallback |
+| **Similarity Engine** | Composite Jaccard Index + Input & Repository Tag Overlap |
+| **Deployment** | Firebase Hosting (`originix-portal-7f8a.web.app`) |
 
 ---
 
@@ -36,21 +40,20 @@ Built for **Ajay Kumar Garg Engineering College (AKGEC)** — and adaptable for 
 - **Node.js 18+** and **npm**
 
 ### Option 1: One-Click Launcher (Windows)
-Double-click `run_originix.bat` in the project root — it starts both servers and opens the app in your browser.
+Double-click `run_originix.bat` in the project root — it starts both the FastAPI backend and Vite frontend servers and opens the app in your browser.
 
 ### Option 2: Manual Setup
 
 **1. Clone the repository:**
 ```bash
-git clone https://github.com/YOUR_USERNAME/Originix.git
-cd Originix
+git clone https://github.com/bhardwajatharv1/SKILLSYNC.git
+cd SKILLSYNC
 ```
 
-**2. Start the Backend:**
+**2. Start the Backend (from repository root):**
 ```bash
-cd backend
-pip install -r requirements.txt
-python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+pip install -r backend/requirements.txt
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 **3. Start the Frontend:**
@@ -69,22 +72,27 @@ npm run dev
 ## 📁 Project Structure
 
 ```
-Originix/
+SKILLSYNC/
 ├── backend/
-│   ├── main.py              # FastAPI application & API routes
-│   ├── database.py          # SQLAlchemy models & DB setup
-│   ├── similarity.py        # Jaccard similarity engine
+│   ├── main.py              # FastAPI application, auth, similarity & project API routes
+│   ├── database.py          # SQLAlchemy models & SQLite DB initialization
+│   ├── similarity.py        # Composite Jaccard similarity engine
 │   └── requirements.txt     # Python dependencies
 ├── frontend/
+│   ├── public/              # Static media assets (logo, arrival video)
 │   ├── src/
-│   │   ├── App.jsx          # Main React application
+│   │   ├── services/
+│   │   │   └── dataService.js # Hybrid API client & resilient local fallback engine
+│   │   ├── App.jsx          # Main React application & UI views
 │   │   ├── main.jsx         # React entry point
 │   │   └── index.css        # Global styles
 │   ├── index.html           # HTML entry point
-│   ├── vite.config.js       # Vite configuration
+│   ├── vite.config.js       # Vite configuration & /api proxy
 │   ├── tailwind.config.js   # Tailwind CSS configuration
 │   └── package.json         # Node.js dependencies
-├── run_originix.bat          # Windows one-click launcher
+├── firebase.json            # Firebase Hosting configuration
+├── .firebaserc              # Firebase project alias
+├── run_originix.bat         # Windows one-click launcher
 ├── .gitignore
 └── README.md
 ```
@@ -95,14 +103,22 @@ Originix/
 
 | Score Range | Signal | Meaning |
 |---|---|---|
-| **> 70%** | 🔴 Red | High overlap — submission blocked |
-| **30% – 70%** | 🟡 Yellow | Moderate overlap — needs faculty review |
+| **> 60%** | 🔴 Red | High overlap — flagged as duplicate submission |
+| **30% – 60%** | 🟡 Yellow | Moderate overlap — faculty review recommended |
 | **< 30%** | 🟢 Green | Original idea — cleared for submission |
 
-**Formula:** Jaccard Similarity Index
+**Formula:** Composite Jaccard & Tag Overlap Index
 ```
-Similarity = |Input Tags ∩ Existing Tags| / |Input Tags ∪ Existing Tags| × 100%
+Composite Similarity = (Input Coverage × 55%) + (Jaccard Index × 35%) + (Repository Coverage × 10%)
 ```
+
+---
+
+## 🔑 Demo Accounts (Instant Testing)
+
+Originix includes one-click demo credentials directly on the sign-in modal:
+- **Student Scholar**: `sachin@akgec.ac.in` (Password: `password123`)
+- **Faculty Guide**: `faculty@akgec.ac.in` (Password: `password123`)
 
 ---
 
